@@ -772,18 +772,18 @@
             <span style="color: var(--slate-600); font-weight:700; font-size: 1.15rem;" id="history-total-label">แสดง 0 รายการ</span>
           </div>
 
-          <div style="overflow-x: auto;">
-            <!-- ตารางแสดงรายการประวัติการนิเทศชั้นเรียน ข้อมูลอยู่ในบรรทัดเดียวกันในแต่ละรายการ -->
+          <div style="overflow-x: auto; width: 100%;">
+            <!-- ตารางแสดงรายการประวัติการนิเทศชั้นเรียน ปรับขนาดพอดีกับหน้าจอ -->
             <table class="records-table">
               <thead>
                 <tr>
-                  <th style="width: 50px; text-align:center;">ลำดับ</th>
-                  <th style="width: 120px;">วัน/เวลา</th>
+                  <th style="width: 44px; text-align:center;">ลำดับ</th>
+                  <th>วัน/เวลา</th>
                   <th>ผู้รับการประเมิน</th>
                   <th>ประเภทแบบนิเทศ</th>
-                  <th style="width: 130px; text-align:center;">คะแนนรวม/เฉลี่ย</th>
-                  <th style="width: 110px; text-align:center;">ระดับคุณภาพ</th>
-                  <th style="width: 180px; text-align:center;">การจัดการ</th>
+                  <th style="text-align:center;">คะแนนรวม/เฉลี่ย</th>
+                  <th style="text-align:center;">ระดับคุณภาพ</th>
+                  <th style="text-align:center;">การจัดการ</th>
                 </tr>
               </thead>
               <tbody id="history-tbody">

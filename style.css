@@ -1362,18 +1362,34 @@ select.form-control {
 .records-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 1.15rem;
+  font-size: 0.95rem;
   margin-top: 1rem;
-  white-space: nowrap; /* อยู่บรรทัดเดียวกันในแต่ละรายการ */
 }
 
 .records-table th,
 .records-table td {
-  padding: 0.65rem 0.95rem;
+  padding: 0.55rem 0.55rem;
   border-bottom: 1px solid var(--slate-200);
   text-align: left;
-  white-space: nowrap; /* อยู่บรรทัดเดียวกัน */
   vertical-align: middle;
+}
+
+#view-history .records-table th,
+#view-history .records-table td {
+  padding: 0.5rem 0.45rem;
+  font-size: 0.92rem;
+}
+
+#view-history .records-table td:nth-child(1),
+#view-history .records-table td:nth-child(5),
+#view-history .records-table td:nth-child(6),
+#view-history .records-table td:nth-child(7) {
+  white-space: nowrap;
+}
+
+#view-history .records-table td:nth-child(2) {
+  white-space: nowrap;
+  font-size: 0.85rem;
 }
 
 .records-table th {
