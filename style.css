@@ -1608,6 +1608,35 @@ select.form-control {
     height: 26px;
     font-size: 1.2rem;
   }
+
+  .signature-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin: 1.5rem 0 1rem;
+  }
+
+  .sig-line-row {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    font-size: 1.1rem;
+  }
+
+  .signature-target-slot {
+    min-width: 120px;
+    max-width: 180px;
+    flex-shrink: 1;
+  }
+
+  .signature-display-img {
+    max-width: 160px;
+    max-height: 48px;
+  }
+
+  .sig-name-row input,
+  .sig-pos-row input {
+    width: min(240px, calc(100vw - 5rem)) !important;
+    max-width: 100%;
+  }
 }
 
 /* ==========================================================================

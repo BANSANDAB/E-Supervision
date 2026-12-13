@@ -209,9 +209,24 @@ function deduplicateRecordList(list) {
       // ผสานข้อมูลเข้าด้วยกันเพื่อให้ได้รายการที่สมบูรณ์ที่สุด
       if (rec.fileUrl && !existing.fileUrl) existing.fileUrl = rec.fileUrl;
       if (rec.signature && !existing.signature) existing.signature = rec.signature;
-      if (rec.signatures && !existing.signatures) existing.signatures = rec.signatures;
       if (rec.teacherSignature && !existing.teacherSignature) existing.teacherSignature = rec.teacherSignature;
       if (rec.supervisorSignature && !existing.supervisorSignature) existing.supervisorSignature = rec.supervisorSignature;
+      if (rec.signatures) {
+        if (!existing.signatures) {
+          existing.signatures = { ...rec.signatures };
+        } else {
+          if (rec.signatures.observerSig && !existing.signatures.observerSig) existing.signatures.observerSig = rec.signatures.observerSig;
+          if (rec.signatures.teacherSig && !existing.signatures.teacherSig) existing.signatures.teacherSig = rec.signatures.teacherSig;
+          if (rec.signatures.supervisorSig && !existing.signatures.supervisorSig) existing.signatures.supervisorSig = rec.signatures.supervisorSig;
+        }
+      }
+      if (rec.sigName && !existing.sigName) existing.sigName = rec.sigName;
+      if (rec.sigPosition && !existing.sigPosition) existing.sigPosition = rec.sigPosition;
+      if (rec.sigTeacherName && !existing.sigTeacherName) existing.sigTeacherName = rec.sigTeacherName;
+      if (rec.sigSupervisorName && !existing.sigSupervisorName) existing.sigSupervisorName = rec.sigSupervisorName;
+      if (rec.sigSupervisorPos && !existing.sigSupervisorPos) existing.sigSupervisorPos = rec.sigSupervisorPos;
+      if (rec.observerName && !existing.observerName) existing.observerName = rec.observerName;
+      if (rec.supervisor && !existing.supervisor) existing.supervisor = rec.supervisor;
       if (rec.scores && Object.keys(rec.scores).length > 0 && (!existing.scores || Object.keys(existing.scores).length === 0)) {
         existing.scores = rec.scores;
       }
@@ -588,7 +603,7 @@ function selectRoundAndForm(roundNum, formId) {
   }
 
   // 4. อัปเดตแถบสถานะ (Breadcrumb) บน Action Bar ด้านขวา
-  const formTitle = currentForm === 'form1' ? 'แบบสังเกตชั้นเรียน (24 ข้อ)' : 'แบบประเมินตนเอง (14 ข้อ)';
+  const formTitle = currentForm === 'form1' ? 'แบบสังเกตชั้นเรียน (24 ข้อ)' : 'นิเทศชั้นเรียน (14 ข้อ)';
   const breadcrumb = document.getElementById('current-breadcrumb');
   if (breadcrumb) {
     breadcrumb.innerHTML = `🎯 <strong>${cfg.fullName}</strong> &gt; ${formTitle}`;
@@ -615,7 +630,7 @@ function selectRoundAndForm(roundNum, formId) {
   }
 
   // แจ้งเตือน Toast นุ่มนวล
-  const formNameShort = currentForm === 'form1' ? 'แบบสังเกตชั้นเรียน' : 'แบบประเมินตนเอง';
+  const formNameShort = currentForm === 'form1' ? 'แบบสังเกตชั้นเรียน' : 'นิเทศชั้นเรียน';
   showToast(`เลือก: ${cfg.fullName} > ${formNameShort}`, 'info');
 
   // บนจอมือถือ เลื่อนสายตาไปยังเอกสาร
@@ -681,6 +696,7 @@ function switchForm(formId) {
     }
     renderTeachersDirectory();
     renderStudentsTable();
+    loadCentralData(false);
   } else if (formId === 'settings') {
     if (sideHistory) sideHistory.classList.remove('active');
     if (sideDir) sideDir.classList.remove('active');
@@ -1111,7 +1127,7 @@ function resetForm1() {
 }
 
 function resetForm2() {
-  if (!confirm('ต้องการล้างข้อมูลในแบบประเมินตนเอง นิเทศใช่หรือไม่?')) return;
+  if (!confirm('ต้องการล้างข้อมูลในแบบนิเทศชั้นเรียนใช่หรือไม่?')) return;
   for (let i = 1; i <= 14; i++) {
     delete form2Scores[i];
     for (let s = 1; s <= 5; s++) {
@@ -1121,7 +1137,7 @@ function resetForm2() {
   }
   document.getElementById('f2-recommendation').value = '';
   calculateForm2();
-  showToast('ล้างข้อมูลแบบประเมินตนเองเรียบร้อย', 'info');
+  showToast('ล้างข้อมูลนิเทศชั้นเรียนเรียบร้อย', 'info');
 }
 
 /**
@@ -1492,7 +1508,7 @@ async function loadCentralData(showNotification = true) {
   };
 
   try {
-    const tResponse = await fetch(teachersUrl);
+    const tResponse = await fetch(teachersUrl, { cache: 'no-store' });
     if (tResponse.ok) {
       const text = await tResponse.text();
       const jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
@@ -1564,7 +1580,7 @@ async function loadCentralData(showNotification = true) {
   populateTeacherDropdowns();
 
   try {
-    const sResponse = await fetch(studentsUrl);
+    const sResponse = await fetch(studentsUrl, { cache: 'no-store' });
     if (sResponse.ok) {
       const text = await sResponse.text();
       const jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
@@ -1860,9 +1876,13 @@ async function saveRecordForm1() {
   const cleanTeacherId = teacherName.replace(/\s+/g, '_');
   const recordId = isEdit ? editingRecordId : (`f1_r${currentRound}_${cleanTeacherId}`);
 
-  // ดึงภาพลายเซ็นผู้สังเกต/ผู้ประเมิน ถ้ามีการแนบไว้
+  // ดึงภาพลายเซ็นผู้สังเกต/ผู้ประเมิน และชื่อ-นามสกุลในส่วนลงชื่อ
   const f1SigImg = document.getElementById('f1-sig-img');
   const f1SigData = (f1SigImg && f1SigImg.src && f1SigImg.src.startsWith('data:image/')) ? f1SigImg.src : '';
+  const f1ObsInputVal = (document.getElementById('f1-observer-name')?.value || '').trim();
+  const f1SigNameVal = (document.getElementById('f1-sig-name')?.value || '').trim();
+  const f1SigPosVal = (document.getElementById('f1-sig-position')?.value || '').trim();
+  const resolvedObserverName = f1SigNameVal || f1ObsInputVal || cfg.name;
 
   const record = {
     id: recordId,
@@ -1881,7 +1901,9 @@ async function saveRecordForm1() {
     date: document.getElementById('f1-date').value,
     period: document.getElementById('f1-period').value,
     unit: document.getElementById('f1-unit').value,
-    observerName: document.getElementById('f1-observer-name').value || cfg.name,
+    observerName: resolvedObserverName,
+    sigName: f1SigNameVal || f1ObsInputVal,
+    sigPosition: f1SigPosVal || cfg.defaultPosition || 'ครู โรงเรียนบ้านสันดาบ',
     signature: f1SigData,
     signatures: {
       observerSig: f1SigData
@@ -1959,12 +1981,18 @@ async function saveRecordForm2() {
   const cleanTeacherId = teacherName.replace(/\s+/g, '_');
   const recordId = isEdit ? editingRecordId : (`f2_r${currentRound}_${cleanTeacherId}`);
 
-  // ดึงภาพลายเซ็นผู้รับการนิเทศ และผู้นิเทศ ถ้ามีการแนบไว้
+  // ดึงภาพลายเซ็นผู้รับการนิเทศ และผู้นิเทศ พร้อมชื่อ-นามสกุลและตำแหน่ง
   const f2TeacherSigImg = document.getElementById('f2-teacher-sig-img');
   const f2TeacherSigData = (f2TeacherSigImg && f2TeacherSigImg.src && f2TeacherSigImg.src.startsWith('data:image/')) ? f2TeacherSigImg.src : '';
 
   const f2SupSigImg = document.getElementById('f2-sup-sig-img');
   const f2SupSigData = (f2SupSigImg && f2SupSigImg.src && f2SupSigImg.src.startsWith('data:image/')) ? f2SupSigImg.src : '';
+
+  const f2SupInputVal = (document.getElementById('f2-supervisor')?.value || '').trim();
+  const f2SigTeacherVal = (document.getElementById('f2-sig-teacher')?.value || '').trim();
+  const f2SigSupVal = (document.getElementById('f2-sig-supervisor')?.value || '').trim();
+  const f2SigSupPosVal = (document.getElementById('f2-sig-supervisor-pos')?.value || '').trim();
+  const resolvedSupName = f2SigSupVal || f2SupInputVal || cfg.name;
 
   const record = {
     id: recordId,
@@ -1981,7 +2009,10 @@ async function saveRecordForm2() {
     year: document.getElementById('f2-year').value,
     date: document.getElementById('f2-date').value,
     time: document.getElementById('f2-time').value,
-    supervisor: document.getElementById('f2-supervisor').value || cfg.name,
+    supervisor: resolvedSupName,
+    sigTeacherName: f2SigTeacherVal || teacherName,
+    sigSupervisorName: f2SigSupVal || f2SupInputVal,
+    sigSupervisorPos: f2SigSupPosVal || cfg.defaultPosition || 'ครู โรงเรียนบ้านสันดาบ',
     teacherSignature: f2TeacherSigData,
     supervisorSignature: f2SupSigData,
     signatures: {
@@ -2013,7 +2044,7 @@ async function saveRecordForm2() {
     title: 'บันทึกข้อมูลเรียบร้อย',
     subtitle: 'ผลการประเมินได้รับการบันทึกลงฐานข้อมูลเรียบร้อยแล้ว',
     roundName: cfg.fullName,
-    formTypeTitle: 'แบบประเมินตนเอง นิเทศ (14 ข้อ)',
+    formTypeTitle: 'นิเทศชั้นเรียน (14 ข้อ)',
     teacherName: teacherName,
     scoreText: `${totalScore} / 70 คะแนน (เฉลี่ย ${average} - ${quality})`,
     sheetSynced: Boolean(sheetSynced),
@@ -2038,7 +2069,11 @@ function saveToLocalHistory(record) {
   // กรองของเดิมที่มี ID ซ้ำ หรือเป็นรายการการประเมินเดียวกันออก เพื่อไม่ให้มีประวัติเกินจริง
   history = (history || []).filter(item => item && !isSameEvaluationRecord(item, record));
   history.unshift(record);
-  localStorage.setItem(CONFIG.historyStorageKey, JSON.stringify(deduplicateRecordList(history)));
+  try {
+    localStorage.setItem(CONFIG.historyStorageKey, JSON.stringify(deduplicateRecordList(history)));
+  } catch (e) {
+    console.warn('localStorage quota exceeded while saving history:', e);
+  }
 }
 
 /**
@@ -2217,7 +2252,11 @@ async function loadHistoryFromDatabase(showToastNotice = false) {
     let dbRecords = deduplicateRecordList(allRawRecords);
 
     // 5. บันทึกสำเนาที่ตัดซ้ำแล้วลง Local Storage เพื่อให้คงอยู่เสมอ
-    localStorage.setItem(CONFIG.historyStorageKey, JSON.stringify(dbRecords));
+    try {
+      localStorage.setItem(CONFIG.historyStorageKey, JSON.stringify(dbRecords));
+    } catch (e) {
+      console.warn('localStorage quota exceeded while caching history:', e);
+    }
 
     // 6. แสดงผลลงในตารางประวัติการนิเทศ
     renderHistoryTable(dbRecords);
@@ -2311,6 +2350,12 @@ function parseGvizRow(row, formType, idx) {
     const rMatch = String(val(1) || '').match(/\d+/);
     const rNum = rMatch ? rMatch[0] : '1';
     const cleanTeacher = teacher.trim().replace(/\s+/g, '_');
+    let extraMeta = {};
+    try {
+      const metaRaw = val(41);
+      if (metaRaw && metaRaw.startsWith('{')) extraMeta = JSON.parse(metaRaw);
+    } catch (e) { }
+    const observerSig = (extraMeta.signatures && extraMeta.signatures.observerSig) || extraMeta.signature || '';
     return {
       id: `f1_r${rNum}_${cleanTeacher}`,
       round: Number(rNum),
@@ -2329,6 +2374,10 @@ function parseGvizRow(row, formType, idx) {
       period: val(9),
       unit: val(10),
       observerName: val(11),
+      sigName: extraMeta.sigName || val(11),
+      sigPosition: extraMeta.sigPosition || '',
+      signature: observerSig,
+      signatures: observerSig ? { observerSig } : undefined,
       scores: scores,
       totalScore: totalScore,
       percentage: val(37),
@@ -2349,6 +2398,13 @@ function parseGvizRow(row, formType, idx) {
     const rMatch = String(val(1) || '').match(/\d+/);
     const rNum = rMatch ? rMatch[0] : '1';
     const cleanTeacher = teacher.trim().replace(/\s+/g, '_');
+    let extraMeta2 = {};
+    try {
+      const metaRaw2 = val(29);
+      if (metaRaw2 && metaRaw2.startsWith('{')) extraMeta2 = JSON.parse(metaRaw2);
+    } catch (e) { }
+    const teacherSig = (extraMeta2.signatures && extraMeta2.signatures.teacherSig) || extraMeta2.teacherSignature || '';
+    const supervisorSig = (extraMeta2.signatures && extraMeta2.signatures.supervisorSig) || extraMeta2.supervisorSignature || '';
     return {
       id: `f2_r${rNum}_${cleanTeacher}`,
       round: Number(rNum),
@@ -2365,6 +2421,12 @@ function parseGvizRow(row, formType, idx) {
       grade: val(7),
       room: val(8),
       supervisor: val(9),
+      sigTeacherName: extraMeta2.sigTeacherName || teacher,
+      sigSupervisorName: extraMeta2.sigSupervisorName || val(9),
+      sigSupervisorPos: extraMeta2.sigSupervisorPos || '',
+      teacherSignature: teacherSig,
+      supervisorSignature: supervisorSig,
+      signatures: (teacherSig || supervisorSig) ? { teacherSig, supervisorSig } : undefined,
       scores: scores,
       totalScore: totalScore,
       average: avg,
@@ -2617,10 +2679,15 @@ function populateForm1Data(record) {
   if (f1Unit) f1Unit.value = record.unit || '';
 
   const f1Obs = document.getElementById('f1-observer-name');
-  if (f1Obs) f1Obs.value = record.observerName || '';
+  if (f1Obs) f1Obs.value = record.observerName || record.sigName || '';
 
   const f1SigInput = document.getElementById('f1-sig-name');
-  if (f1SigInput) f1SigInput.value = record.observerName || '';
+  if (f1SigInput) f1SigInput.value = record.sigName || record.observerName || '';
+
+  const f1SigPosInput = document.getElementById('f1-sig-position');
+  if (f1SigPosInput && record.sigPosition) {
+    f1SigPosInput.value = record.sigPosition;
+  }
 
   const f1Rec = document.getElementById('f1-recommendation');
   if (f1Rec) f1Rec.value = record.recommendation || '';
@@ -2679,7 +2746,7 @@ function populateForm2Data(record) {
   if (f2Select) f2Select.value = record.teacherName || '';
 
   const f2SigTeacher = document.getElementById('f2-sig-teacher');
-  if (f2SigTeacher) f2SigTeacher.value = record.teacherName || '';
+  if (f2SigTeacher) f2SigTeacher.value = record.sigTeacherName || record.teacherName || '';
 
   const f2Grade = document.getElementById('f2-grade');
   if (f2Grade) {
@@ -2703,7 +2770,15 @@ function populateForm2Data(record) {
   if (f2Time) f2Time.value = record.time || '';
 
   const f2Sup = document.getElementById('f2-supervisor');
-  if (f2Sup) f2Sup.value = record.supervisor || '';
+  if (f2Sup) f2Sup.value = record.supervisor || record.sigSupervisorName || '';
+
+  const f2SigSup = document.getElementById('f2-sig-supervisor');
+  if (f2SigSup) f2SigSup.value = record.sigSupervisorName || record.supervisor || '';
+
+  const f2SigSupPos = document.getElementById('f2-sig-supervisor-pos');
+  if (f2SigSupPos && record.sigSupervisorPos) {
+    f2SigSupPos.value = record.sigSupervisorPos;
+  }
 
   const f2Rec = document.getElementById('f2-recommendation');
   if (f2Rec) f2Rec.value = record.recommendation || '';
@@ -2838,7 +2913,7 @@ function loadRecordToView(id) {
     showToast(`เปิดดูบันทึก (${record.roundName || 'ครั้งที่ ' + targetRound}) ของ ${record.teacherName}`, 'info');
   } else {
     populateForm2Data(record);
-    showToast(`เปิดดูแบบประเมินตนเอง (${record.roundName || 'ครั้งที่ ' + targetRound}) ของ ${record.teacherName}`, 'info');
+    showToast(`เปิดดูนิเทศชั้นเรียน (${record.roundName || 'ครั้งที่ ' + targetRound}) ของ ${record.teacherName}`, 'info');
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3356,24 +3431,41 @@ function handleSignatureUpload(event, target) {
   }
 
   const reader = new FileReader();
+  reader.onerror = function() {
+    showToast('ไม่สามารถอ่านไฟล์ภาพลายเซ็นได้ กรุณาลองเลือกไฟล์ PNG หรือ JPG', 'error');
+  };
   reader.onload = function(e) {
     const img = new Image();
+    img.onerror = function() {
+      showToast('ไฟล์รูปภาพไม่รองรับบนอุปกรณ์นี้ กรุณาใช้ไฟล์ PNG หรือ JPG', 'error');
+    };
     img.onload = function() {
-      const maxW = 400;
-      const maxH = 150;
-      let w = img.width;
-      let h = img.height;
+      const maxW = 320;
+      const maxH = 110;
+      let w = img.width || maxW;
+      let h = img.height || maxH;
       if (w > maxW || h > maxH) {
         const ratio = Math.min(maxW / w, maxH / h);
-        w = Math.round(w * ratio);
-        h = Math.round(h * ratio);
+        w = Math.max(1, Math.round(w * ratio));
+        h = Math.max(1, Math.round(h * ratio));
       }
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
-      const optimizedDataUrl = canvas.toDataURL('image/png');
+      let optimizedDataUrl = canvas.toDataURL('image/png');
+      // หากไฟล์ภาพมีขนาดใหญ่ (เช่น ภาพถ่ายจากกล้องมือถือ) ให้บีบอัดเป็น JPEG พื้นขาวเพื่อรองรับการบันทึกในมือถือและ Google Sheets
+      if (optimizedDataUrl.length > 25000) {
+        const bgCanvas = document.createElement('canvas');
+        bgCanvas.width = w;
+        bgCanvas.height = h;
+        const bgCtx = bgCanvas.getContext('2d');
+        bgCtx.fillStyle = '#ffffff';
+        bgCtx.fillRect(0, 0, w, h);
+        bgCtx.drawImage(img, 0, 0, w, h);
+        optimizedDataUrl = bgCanvas.toDataURL('image/jpeg', 0.72);
+      }
       applySignatureImage(target, optimizedDataUrl);
       showToast('แนบภาพลายเซ็นลงในเอกสารเรียบร้อยแล้ว', 'success');
     };

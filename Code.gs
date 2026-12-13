@@ -98,6 +98,7 @@ function doPost(e) {
       row.push(record.quality || '');
       row.push(record.recommendation || '');
       row.push(fileUrl || '');
+      row.push(buildSignatureMetaJson(record, 'form1'));
 
       // ป้องกันการบันทึกแถวซ้ำซ้อนใน Google Sheet
       var targetRound = String(record.roundName || ('ครั้งที่ ' + (record.round || 1)));
@@ -148,6 +149,7 @@ function doPost(e) {
       row2.push(record.quality || '');
       row2.push(record.recommendation || '');
       row2.push(fileUrl || '');
+      row2.push(buildSignatureMetaJson(record, 'form2'));
 
       // ป้องกันการบันทึกแถวซ้ำซ้อนใน Google Sheet
       var targetRound2 = String(record.roundName || ('ครั้งที่ ' + (record.round || 1)));
@@ -264,6 +266,7 @@ function setupSupervisionSheets() {
     headers1.push('ระดับคุณภาพ');
     headers1.push('ข้อเสนอแนะ');
     headers1.push('ลิงก์ไฟล์เอกสาร Drive');
+    headers1.push('ข้อมูลลายเซ็นและชื่อผู้ลงนาม (JSON)');
 
     sheet1.appendRow(headers1);
     var range1 = sheet1.getRange(1, 1, 1, headers1.length);
@@ -287,6 +290,7 @@ function setupSupervisionSheets() {
     headers2.push('ระดับคุณภาพ');
     headers2.push('ข้อเสนอแนะ');
     headers2.push('ลิงก์ไฟล์เอกสาร Drive');
+    headers2.push('ข้อมูลลายเซ็นและชื่อผู้ลงนาม (JSON)');
 
     sheet2.appendRow(headers2);
     var range2 = sheet2.getRange(1, 1, 1, headers2.length);
@@ -378,6 +382,8 @@ function getHistoryData() {
         var rNum1 = rMatch1 ? rMatch1[0] : '1';
         var cleanT1 = String(row[5] || '').trim().replace(/\s+/g, '_');
         var recId1 = 'f1_r' + rNum1 + '_' + cleanT1;
+        var extraMeta1 = parseSignatureMetaJson(row[41]);
+        var obsSig1 = (extraMeta1.signatures && extraMeta1.signatures.observerSig) || extraMeta1.signature || '';
         history.push({
           id: recId1,
           round: Number(rNum1),
@@ -396,6 +402,10 @@ function getHistoryData() {
           period: String(row[9] || ''),
           unit: String(row[10] || ''),
           observerName: String(row[11] || ''),
+          sigName: extraMeta1.sigName || String(row[11] || ''),
+          sigPosition: extraMeta1.sigPosition || '',
+          signature: obsSig1,
+          signatures: obsSig1 ? { observerSig: obsSig1 } : undefined,
           scores: scores1,
           totalScore: Number(row[36]) || 0,
           percentage: String(row[37] || ''),
@@ -424,6 +434,9 @@ function getHistoryData() {
         var rNum2 = rMatch2 ? rMatch2[0] : '1';
         var cleanT2 = String(row2[6] || '').trim().replace(/\s+/g, '_');
         var recId2 = 'f2_r' + rNum2 + '_' + cleanT2;
+        var extraMeta2 = parseSignatureMetaJson(row2[29]);
+        var tSig2 = (extraMeta2.signatures && extraMeta2.signatures.teacherSig) || extraMeta2.teacherSignature || '';
+        var sSig2 = (extraMeta2.signatures && extraMeta2.signatures.supervisorSig) || extraMeta2.supervisorSignature || '';
         history.push({
           id: recId2,
           round: Number(rNum2),
@@ -440,6 +453,12 @@ function getHistoryData() {
           grade: String(row2[7] || ''),
           room: String(row2[8] || ''),
           supervisor: String(row2[9] || ''),
+          sigTeacherName: extraMeta2.sigTeacherName || String(row2[6] || ''),
+          sigSupervisorName: extraMeta2.sigSupervisorName || String(row2[9] || ''),
+          sigSupervisorPos: extraMeta2.sigSupervisorPos || '',
+          teacherSignature: tSig2,
+          supervisorSignature: sSig2,
+          signatures: (tSig2 || sSig2) ? { teacherSig: tSig2, supervisorSig: sSig2 } : undefined,
           scores: scores2,
           totalScore: Number(row2[24]) || 0,
           average: String(row2[25] || '0.00'),
@@ -487,5 +506,50 @@ function deleteRecordFromSheets(record) {
   }
 
   return { status: 'not_found', message: 'Record not found in sheet' };
+}
+
+/**
+ * สร้าง JSON ข้อมูลลายเซ็นและชื่อผู้ลงนาม (จำกัดขนาดไม่เกินขีดจำกัดเซลล์ของ Google Sheets 50,000 ตัวอักษร)
+ */
+function buildSignatureMetaJson(record, formType) {
+  var meta = {};
+  if (formType === 'form1') {
+    meta.sigName = record.sigName || record.observerName || '';
+    meta.sigPosition = record.sigPosition || '';
+    var obsSig = (record.signatures && record.signatures.observerSig) || record.signature || '';
+    if (obsSig) meta.signatures = { observerSig: obsSig };
+  } else {
+    meta.sigTeacherName = record.sigTeacherName || record.teacherName || '';
+    meta.sigSupervisorName = record.sigSupervisorName || record.supervisor || '';
+    meta.sigSupervisorPos = record.sigSupervisorPos || '';
+    var tSig = (record.signatures && record.signatures.teacherSig) || record.teacherSignature || '';
+    var sSig = (record.signatures && record.signatures.supervisorSig) || record.supervisorSignature || '';
+    if (tSig || sSig) {
+      meta.signatures = {};
+      if (tSig) meta.signatures.teacherSig = tSig;
+      if (sSig) meta.signatures.supervisorSig = sSig;
+    }
+  }
+  var json = JSON.stringify(meta);
+  if (json.length > 48000 && meta.signatures) {
+    // หากภาพลายเซ็นใหญ่เกินขีดจำกัดเซลล์ ให้เก็บเฉพาะชื่อ-ตำแหน่งไว้ก่อน
+    delete meta.signatures;
+    json = JSON.stringify(meta);
+  }
+  return json;
+}
+
+/**
+ * แปลง JSON ข้อมูลลายเซ็นและชื่อผู้ลงนามจาก Google Sheets
+ */
+function parseSignatureMetaJson(raw) {
+  if (!raw) return {};
+  try {
+    var str = String(raw).trim();
+    if (str.charAt(0) === '{') {
+      return JSON.parse(str);
+    }
+  } catch (e) { }
+  return {};
 }
 
