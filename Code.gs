@@ -377,7 +377,7 @@ function getHistoryData() {
         for (var s = 1; s <= 24; s++) {
           scores1[s] = Number(row[11 + s]) || 0;
         }
-        var timestampStr = row[0] ? Utilities.formatDate(new Date(row[0]), 'GMT+7', 'dd/MM/yyyy HH:mm:ss') : '';
+        var timestampStr = formatSheetTimestamp(row[0]);
         var rMatch1 = String(row[1] || '1').match(/\d+/);
         var rNum1 = rMatch1 ? rMatch1[0] : '1';
         var cleanT1 = String(row[5] || '').trim().replace(/\s+/g, '_');
@@ -429,7 +429,7 @@ function getHistoryData() {
         for (var s2 = 1; s2 <= 14; s2++) {
           scores2[s2] = Number(row2[9 + s2]) || 0;
         }
-        var timestampStr2 = row2[0] ? Utilities.formatDate(new Date(row2[0]), 'GMT+7', 'dd/MM/yyyy HH:mm:ss') : '';
+        var timestampStr2 = formatSheetTimestamp(row2[0]);
         var rMatch2 = String(row2[1] || '1').match(/\d+/);
         var rNum2 = rMatch2 ? rMatch2[0] : '1';
         var cleanT2 = String(row2[6] || '').trim().replace(/\s+/g, '_');
@@ -506,6 +506,25 @@ function deleteRecordFromSheets(record) {
   }
 
   return { status: 'not_found', message: 'Record not found in sheet' };
+}
+
+/**
+ * แปลงค่า timestamp จาก Google Sheets ให้เป็นรูปแบบ dd/MM/yyyy HH:mm:ss (พ.ศ.) โดยไม่ให้กลายเป็น 01/01/1970
+ */
+function formatSheetTimestamp(cellVal) {
+  if (!cellVal) return '';
+  if (Object.prototype.toString.call(cellVal) === '[object Date]') {
+    if (isNaN(cellVal.getTime()) || cellVal.getFullYear() <= 1970) return '';
+    var formatted = Utilities.formatDate(cellVal, 'GMT+7', 'dd/MM/yyyy HH:mm:ss');
+    return formatted.replace(/\b(20\d\d)\b/g, function(m, yr) {
+      return String(Number(yr) + 543);
+    });
+  }
+  var str = String(cellVal).trim();
+  if (str.indexOf('01/01/1970') === 0 || str.indexOf('1970-01-01') === 0) return '';
+  return str.replace(/\b(20\d\d)\b/g, function(m, yr) {
+    return String(Number(yr) + 543);
+  });
 }
 
 /**

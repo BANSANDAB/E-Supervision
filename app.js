@@ -153,11 +153,27 @@ function getFormattedCurrentTimestamp() {
 }
 
 /**
- * ปรับฟอร์แมต timestamp ให้เป็นปี พ.ศ. สม่ำเสมอ
+ * ปรับฟอร์แมต timestamp ให้เป็นปี พ.ศ. สม่ำเสมอ และกรองค่า 01/01/1970 ที่ผิดพลาดออก
  */
 function formatThaiTimestampDisplay(ts) {
   if (!ts) return '';
   let str = String(ts).trim();
+  if (!str || str.startsWith('01/01/1970') || str.startsWith('1970-01-01')) return '';
+
+  // รองรับรูปแบบ Date(y, m, d, hh, mm, ss) จาก Google Sheets GViz
+  const gvizMatch = str.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)$/);
+  if (gvizMatch) {
+    const rawY = Number(gvizMatch[1]);
+    if (rawY <= 1970) return '';
+    const y = rawY < 2500 ? rawY + 543 : rawY;
+    const m = String(Number(gvizMatch[2]) + 1).padStart(2, '0');
+    const d = String(Number(gvizMatch[3])).padStart(2, '0');
+    const hh = String(Number(gvizMatch[4] || 0)).padStart(2, '0');
+    const mm = String(Number(gvizMatch[5] || 0)).padStart(2, '0');
+    const ss = String(Number(gvizMatch[6] || 0)).padStart(2, '0');
+    return `${d}/${m}/${y} ${hh}:${mm}:${ss}`;
+  }
+
   // แปลง ค.ศ. (2020-2099) เป็น พ.ศ. (+543)
   return str.replace(/\b(20\d\d)\b/g, (match, yr) => String(Number(yr) + 543));
 }
@@ -207,6 +223,10 @@ function deduplicateRecordList(list) {
     } else {
       const existing = result[existingIdx];
       // ผสานข้อมูลเข้าด้วยกันเพื่อให้ได้รายการที่สมบูรณ์ที่สุด
+      const cleanRecTs = formatThaiTimestampDisplay(rec.timestamp);
+      if ((!existing.timestamp || existing.timestamp.startsWith('01/01/1970')) && cleanRecTs) {
+        existing.timestamp = cleanRecTs;
+      }
       if (rec.fileUrl && !existing.fileUrl) existing.fileUrl = rec.fileUrl;
       if (rec.signature && !existing.signature) existing.signature = rec.signature;
       if (rec.teacherSignature && !existing.teacherSignature) existing.teacherSignature = rec.teacherSignature;
@@ -240,6 +260,29 @@ function deduplicateRecordList(list) {
     }
   });
   return result;
+}
+
+/**
+ * แปลง timestamp (dd/MM/yyyy HH:mm:ss) เป็นเลขสำหรับเรียงลำดับจากล่าสุดไปเก่าสุดให้เหมือนกันทุกเครื่อง
+ */
+function parseThaiTimestampForSort(ts) {
+  if (!ts) return 0;
+  const m = String(ts).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return 0;
+  let yr = Number(m[3]);
+  if (yr > 2400) yr -= 543;
+  const dt = new Date(yr, Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+  return isNaN(dt.getTime()) ? 0 : dt.getTime();
+}
+
+function sortHistoryRecords(list) {
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => {
+    const tA = parseThaiTimestampForSort(a.timestamp);
+    const tB = parseThaiTimestampForSort(b.timestamp);
+    if (tB !== tA) return tB - tA;
+    return String(a.id || '').localeCompare(String(b.id || ''), 'th');
+  });
 }
 
 /**
@@ -2201,16 +2244,26 @@ async function loadHistoryFromDatabase(showToastNotice = false) {
 
     let allRawRecords = [];
 
+  // ก. ดึงจาก Google Sheet (ฐานข้อมูลกลางหลัก เพื่อให้ทุกเครื่องแสดงผลตรงกัน)
+    let gsRecords = null;
+    try {
+      gsRecords = await fetchHistoryFromGoogleSheet();
+    } catch (e) {
+      console.warn('Google Sheet fetch error:', e);
+    }
+
+    const cacheRecords = [];
+
     // 1. ดึงจากฐานข้อมูลระบบ Local Server Database (/api/history -> database_history.json)
     try {
-      const res = await fetch('/api/history');
+      const res = await fetch('/api/history', { cache: 'no-store' });
       if (res.ok) {
         let serverData = await res.json();
         if (serverData) {
           if (!Array.isArray(serverData)) serverData = [serverData];
           serverData.forEach(item => {
             if (item && item.id && !deletedIds.includes(item.id) && !FORBIDDEN_MOCK_IDS.includes(item.id)) {
-              allRawRecords.push(item);
+              cacheRecords.push(item);
             }
           });
         }
@@ -2219,21 +2272,7 @@ async function loadHistoryFromDatabase(showToastNotice = false) {
       console.log('/api/history unavailable or offline, continuing to check storage and sheets');
     }
 
-    // 2. ดึงจาก Google Sheet (ID: 1qhnHQLdlMFcbR6EMeDqkP2usOqA_yjfqKYgPFg5BK4E)
-    try {
-      const gsRecords = await fetchHistoryFromGoogleSheet();
-      if (gsRecords && gsRecords.length > 0) {
-        gsRecords.forEach(gr => {
-          if (gr && gr.id && !deletedIds.includes(gr.id) && !FORBIDDEN_MOCK_IDS.includes(gr.id)) {
-            allRawRecords.push(gr);
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('Google Sheet fetch error:', e);
-    }
-
-    // 3. ผสานกับ Local Storage (เพื่อให้ข้อมูลที่บันทึกจริงคงอยู่)
+    // 2. ดึงจาก Local Storage (ใช้เสริมข้อมูลลายเซ็น/แคชในเครื่อง)
     try {
       const raw = localStorage.getItem(CONFIG.historyStorageKey);
       if (raw) {
@@ -2241,15 +2280,33 @@ async function loadHistoryFromDatabase(showToastNotice = false) {
         if (Array.isArray(localList)) {
           localList.forEach(lr => {
             if (lr && lr.id && !deletedIds.includes(lr.id) && !FORBIDDEN_MOCK_IDS.includes(lr.id)) {
-              allRawRecords.push(lr);
+              cacheRecords.push(lr);
             }
           });
         }
       }
     } catch (e) { }
 
-    // 4. กรองและตัดรายการซ้ำซ้อนออกทั้งหมด ให้เหลือเฉพาะข้อมูลจริง 1 รายการต่อการประเมิน (ไม่สร้างข้อมูลเกินจริง)
-    let dbRecords = deduplicateRecordList(allRawRecords);
+    if (Array.isArray(gsRecords)) {
+      // เมื่อเชื่อมต่อ Google Sheets สำเร็จ: ใช้ Google Sheets เป็นแหล่งข้อมูลหลักเพื่อให้ทุกเครื่องแสดงผลตรงกัน
+      // และผสานข้อมูลลายเซ็น/ชื่อผู้ลงนามจากแคชเฉพาะรายการที่มีอยู่จริงใน Google Sheets
+      gsRecords.forEach(gr => {
+        if (gr && gr.id && !deletedIds.includes(gr.id) && !FORBIDDEN_MOCK_IDS.includes(gr.id)) {
+          allRawRecords.push(gr);
+        }
+      });
+      cacheRecords.forEach(cr => {
+        if (allRawRecords.some(gr => isSameEvaluationRecord(gr, cr))) {
+          allRawRecords.push(cr);
+        }
+      });
+    } else {
+      // กรณีออฟไลน์/ไม่สามารถเชื่อมต่อ Google Sheets ได้ ให้ใช้ข้อมูลจาก Server/Local Storage แทน
+      allRawRecords.push(...cacheRecords);
+    }
+
+    // 4. กรอง ตัดรายการซ้ำ และเรียงลำดับตามวัน/เวลาล่าสุดให้เหมือนกันทุกเครื่อง
+    let dbRecords = sortHistoryRecords(deduplicateRecordList(allRawRecords));
 
     // 5. บันทึกสำเนาที่ตัดซ้ำแล้วลง Local Storage เพื่อให้คงอยู่เสมอ
     try {
@@ -2283,20 +2340,29 @@ async function fetchHistoryFromGoogleSheet() {
   const sheetId = CONFIG.supervisionSheetId;
   const webAppUrl = localStorage.getItem(CONFIG.webAppUrlKey) || CONFIG.defaultWebAppUrl;
 
+  let anySourceSucceeded = false;
+
   // ก. ถ้ามี Web App URL ลองดึงผ่าน action=getHistory ก่อน
+  let waRecords = null;
   if (webAppUrl) {
     try {
-      const waRes = await fetch(`${webAppUrl}?action=getHistory`);
+      const waRes = await fetch(`${webAppUrl}?action=getHistory`, { cache: 'no-store' });
       if (waRes.ok) {
         const waData = await waRes.json();
-        if (Array.isArray(waData) && waData.length > 0) {
-          return waData.map(item => ({
+        if (Array.isArray(waData)) {
+          anySourceSucceeded = true;
+          waRecords = waData.map(item => ({
             ...item,
             timestamp: formatThaiTimestampDisplay(item.timestamp)
           }));
         }
       }
     } catch (e) { }
+  }
+
+  const hasInvalidTs = waRecords && waRecords.some(r => !r.timestamp);
+  if (waRecords && !hasInvalidTs) {
+    return waRecords;
   }
 
   // ข. ดึงผ่าน Google Visualization API (GViz) จากแท็บ บันทึกแบบสังเกตชั้นเรียน และ บันทึกแบบประเมินตนเอง
@@ -2308,8 +2374,9 @@ async function fetchHistoryFromGoogleSheet() {
   for (const sc of sheetConfigs) {
     try {
       const gvizUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sc.name)}`;
-      const res = await fetch(gvizUrl);
+      const res = await fetch(gvizUrl, { cache: 'no-store' });
       if (res.ok) {
+        anySourceSucceeded = true;
         const text = await res.text();
         const jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
         const data = JSON.parse(jsonStr);
@@ -2324,6 +2391,10 @@ async function fetchHistoryFromGoogleSheet() {
     } catch (e) { }
   }
 
+  if (!anySourceSucceeded) return null;
+  if (waRecords && waRecords.length > 0) {
+    return [...records, ...waRecords];
+  }
   return records;
 }
 
@@ -2525,7 +2596,7 @@ function renderHistoryTable(dataList) {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td style="text-align:center; font-weight:700;">${idx + 1}</td>
-      <td><small style="color:var(--slate-500);">${item.timestamp}</small></td>
+      <td><small style="color:var(--slate-500);">${formatThaiTimestampDisplay(item.timestamp) || '-'}</small></td>
       <td style="font-weight:700;">${item.teacherName}</td>
       <td><strong>${displayType}</strong> <small style="color:var(--primary-dark); font-weight:600;">(${item.roundShort || 'ครั้งที่ ' + (item.round || 1)})</small></td>
       <td style="text-align:center; font-weight:800; color:var(--primary-darker);">${item.scoreDisplay}</td>
