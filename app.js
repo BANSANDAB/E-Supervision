@@ -645,6 +645,12 @@ function selectRoundAndForm(roundNum, formId) {
     targetView.classList.add('active');
   }
 
+  // แสดงปุ่มดึงข้อมูลจากฐานข้อมูลและบันทึกข้อมูลเมื่ออยู่ในหน้าแบบประเมิน
+  const btnSyncDb = document.getElementById('btn-sync-db');
+  if (btnSyncDb) btnSyncDb.style.display = '';
+  const btnSaveMain = document.getElementById('btn-save-main');
+  if (btnSaveMain) btnSaveMain.style.display = '';
+
   // 4. อัปเดตแถบสถานะ (Breadcrumb) บน Action Bar ด้านขวา
   const formTitle = currentForm === 'form1' ? 'แบบสังเกตชั้นเรียน (24 ข้อ)' : 'นิเทศชั้นเรียน (14 ข้อ)';
   const breadcrumb = document.getElementById('current-breadcrumb');
@@ -723,6 +729,11 @@ function switchForm(formId) {
     if (sideDir) sideDir.classList.remove('active');
     if (sideSettings) sideSettings.classList.remove('active');
 
+    const btnSyncDb = document.getElementById('btn-sync-db');
+    if (btnSyncDb) btnSyncDb.style.display = 'none';
+    const btnSaveMain = document.getElementById('btn-save-main');
+    if (btnSaveMain) btnSaveMain.style.display = 'none';
+
     const breadcrumb = document.getElementById('current-breadcrumb');
     if (breadcrumb) {
       breadcrumb.innerHTML = `📋 <strong>ประวัติการนิเทศชั้นเรียน</strong>`;
@@ -732,6 +743,11 @@ function switchForm(formId) {
     if (sideHistory) sideHistory.classList.remove('active');
     if (sideDir) sideDir.classList.add('active');
     if (sideSettings) sideSettings.classList.remove('active');
+
+    const btnSyncDb = document.getElementById('btn-sync-db');
+    if (btnSyncDb) btnSyncDb.style.display = '';
+    const btnSaveMain = document.getElementById('btn-save-main');
+    if (btnSaveMain) btnSaveMain.style.display = 'none';
 
     const breadcrumb = document.getElementById('current-breadcrumb');
     if (breadcrumb) {
@@ -2291,7 +2307,7 @@ async function loadHistoryFromDatabase(showToastNotice = false) {
       // เมื่อเชื่อมต่อ Google Sheets สำเร็จ: ใช้ Google Sheets เป็นแหล่งข้อมูลหลักเพื่อให้ทุกเครื่องแสดงผลตรงกัน
       // และผสานข้อมูลลายเซ็น/ชื่อผู้ลงนามจากแคชเฉพาะรายการที่มีอยู่จริงใน Google Sheets
       gsRecords.forEach(gr => {
-        if (gr && gr.id && !deletedIds.includes(gr.id) && !FORBIDDEN_MOCK_IDS.includes(gr.id)) {
+        if (gr && gr.id && !FORBIDDEN_MOCK_IDS.includes(gr.id)) {
           allRawRecords.push(gr);
         }
       });
@@ -2546,8 +2562,8 @@ async function sendToGoogleAppsScript(record) {
 function renderHistoryTable(dataList) {
   const tbody = document.getElementById('history-tbody');
   if (!tbody) return;
-  const searchInput = document.getElementById('history-search');
-  const search = searchInput ? searchInput.value.toLowerCase().trim() : '';
+  const searchSelect = document.getElementById('history-search');
+  const prevSelected = searchSelect ? searchSelect.value : '';
 
   let history = dataList;
   if (!history || !Array.isArray(history)) {
@@ -2560,16 +2576,65 @@ function renderHistoryTable(dataList) {
   }
   history = (history || []).filter(h => h && h.id && !['f1_1749901001001', 'f2_1749901002002'].includes(h.id));
 
+  // สร้างตัวเลือกใน Dropbox แสดงรายการ (ชื่อครู / ครั้งที่ / ประเภท)
+  if (searchSelect && searchSelect.tagName === 'SELECT') {
+    const teachers = Array.from(new Set(history.map(h => h.teacherName).filter(Boolean)));
+    const rounds = Array.from(new Set(history.map(h => h.roundName || h.roundShort || (`ครั้งที่ ${h.round || 1}`)).filter(Boolean)));
+    const types = Array.from(new Set(history.map(h => (h.type === 'แบบประเมินตนเอง นิเทศ' || h.formType === 'form2') ? 'นิเทศชั้นเรียน' : (h.type || 'แบบสังเกตชั้นเรียน'))));
+
+    let optsHtml = '<option value="">🔍 แสดงรายการทั้งหมด (' + history.length + ' รายการ)</option>';
+    if (teachers.length > 0) {
+      optsHtml += '<optgroup label="👩‍🏫 ผู้รับการประเมิน">';
+      teachers.forEach(t => {
+        const safeVal = `teacher:${t}`;
+        optsHtml += `<option value="${safeVal.replace(/"/g, '&quot;')}">${t}</option>`;
+      });
+      optsHtml += '</optgroup>';
+    }
+    if (rounds.length > 0) {
+      optsHtml += '<optgroup label="📌 ครั้งที่นิเทศ">';
+      rounds.forEach(r => {
+        const safeVal = `round:${r}`;
+        optsHtml += `<option value="${safeVal.replace(/"/g, '&quot;')}">${r}</option>`;
+      });
+      optsHtml += '</optgroup>';
+    }
+    if (types.length > 0) {
+      optsHtml += '<optgroup label="📋 หัวข้อแบบประเมิน">';
+      types.forEach(tp => {
+        const safeVal = `type:${tp}`;
+        optsHtml += `<option value="${safeVal.replace(/"/g, '&quot;')}">${tp}</option>`;
+      });
+      optsHtml += '</optgroup>';
+    }
+    searchSelect.innerHTML = optsHtml;
+    if (prevSelected && Array.from(searchSelect.options).some(o => o.value === prevSelected)) {
+      searchSelect.value = prevSelected;
+    }
+  }
+
+  const search = searchSelect ? searchSelect.value.trim() : '';
+
   const badge = document.getElementById('history-count-badge');
   if (badge) badge.textContent = history.length;
 
   const filtered = history.filter(h => {
     if (!search) return true;
-    return (h.teacherName && h.teacherName.toLowerCase().includes(search)) ||
-           (h.type && h.type.toLowerCase().includes(search)) ||
-           (h.roundName && h.roundName.toLowerCase().includes(search)) ||
-           (h.grade && h.grade.toLowerCase().includes(search)) ||
-           (h.subject && h.subject.toLowerCase().includes(search));
+    const displayType = (h.type === 'แบบประเมินตนเอง นิเทศ' || h.formType === 'form2') ? 'นิเทศชั้นเรียน' : (h.type || 'แบบสังเกตชั้นเรียน');
+    const roundLabel = h.roundName || h.roundShort || (`ครั้งที่ ${h.round || 1}`);
+    if (search.startsWith('teacher:')) {
+      return h.teacherName === search.slice(8);
+    }
+    if (search.startsWith('round:')) {
+      return roundLabel === search.slice(6);
+    }
+    if (search.startsWith('type:')) {
+      return displayType === search.slice(5);
+    }
+    const q = search.toLowerCase();
+    return (h.teacherName && h.teacherName.toLowerCase().includes(q)) ||
+           (displayType && displayType.toLowerCase().includes(q)) ||
+           (roundLabel && roundLabel.toLowerCase().includes(q));
   });
 
   const totalLabel = document.getElementById('history-total-label');
@@ -2593,12 +2658,13 @@ function renderHistoryTable(dataList) {
     if (item.quality === 'ปรับปรุง') qualityBadgeClass = 'badge-improve';
 
     const displayType = (item.type === 'แบบประเมินตนเอง นิเทศ' || item.formType === 'form2') ? 'นิเทศชั้นเรียน' : (item.type || 'แบบสังเกตชั้นเรียน');
+    const roundLabel = item.roundName || item.roundShort || (`ครั้งที่ ${item.round || 1}`);
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td style="text-align:center; font-weight:700;">${idx + 1}</td>
       <td><small style="color:var(--slate-500);">${formatThaiTimestampDisplay(item.timestamp) || '-'}</small></td>
       <td style="font-weight:700;">${item.teacherName}</td>
-      <td><strong>${displayType}</strong> <small style="color:var(--primary-dark); font-weight:600;">(${item.roundShort || 'ครั้งที่ ' + (item.round || 1)})</small></td>
+      <td><strong>${roundLabel}</strong> <small style="color:var(--primary-dark); font-weight:600;">(${displayType})</small></td>
       <td style="text-align:center; font-weight:800; color:var(--primary-darker);">${item.scoreDisplay}</td>
       <td style="text-align:center;"><span class="stat-badge-quality ${qualityBadgeClass}" style="font-size:0.85rem; padding:0.15rem 0.55rem;">${item.quality}</span></td>
       <td style="text-align:center; white-space:nowrap;">
@@ -2654,23 +2720,41 @@ async function deleteHistoryRecord(id) {
     await fetch(`/api/history?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
   } catch (e) { }
 
-  // 4. ส่งคำสั่งลบไปยัง Google Sheets ถ้าเชื่อมต่อ Web App
+  // 4. ส่งคำสั่งลบไปยัง Google Sheets ถ้าเชื่อมต่อ Web App (ต้องส่ง round / roundName และใช้ text/plain เพื่อให้ลบตรงรอบและตรงแถวในฐานข้อมูล)
   const webAppUrl = localStorage.getItem(CONFIG.webAppUrlKey) || CONFIG.defaultWebAppUrl;
-  if (webAppUrl && target) {
-    try {
-      await fetch(webAppUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'delete',
-          id: id,
-          teacherName: target.teacherName,
-          date: target.date,
-          formType: target.formType
-        }),
-        mode: 'no-cors'
-      });
-    } catch (e) { }
+  if (webAppUrl) {
+    let delTeacher = target ? target.teacherName : '';
+    let delFormType = target ? target.formType : '';
+    let delRound = target ? target.round : '';
+    let delRoundName = target ? (target.roundName || target.roundShort || '') : '';
+    if (!delTeacher && id) {
+      const m = String(id).match(/^(f1|f2)_r(\d+)_(.+)$/);
+      if (m) {
+        delFormType = m[1] === 'f2' ? 'form2' : 'form1';
+        delRound = Number(m[2]);
+        delRoundName = `ครั้งที่ ${m[2]}`;
+        delTeacher = m[3].replace(/_/g, ' ');
+      }
+    }
+    if (delTeacher) {
+      try {
+        await fetch(webAppUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          cache: 'no-cache',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'delete',
+            id: id,
+            teacherName: delTeacher,
+            round: delRound,
+            roundName: delRoundName,
+            date: target ? target.date : '',
+            formType: delFormType
+          })
+        });
+      } catch (e) { }
+    }
   }
 
   // 5. อัปเดตตารางแสดงผลทันที

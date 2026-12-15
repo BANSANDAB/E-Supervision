@@ -172,7 +172,7 @@
         </div>
 
         <div class="action-bar-buttons">
-          <button type="button" class="btn btn-primary" onclick="syncAllDataNow(true)" title="ดึงข้อมูลล่าสุดจากฐานข้อมูล Google Sheets และประวัติการนิเทศ">
+          <button type="button" class="btn btn-primary" id="btn-sync-db" onclick="syncAllDataNow(true)" title="ดึงข้อมูลล่าสุดจากฐานข้อมูล Google Sheets และประวัติการนิเทศ">
             🔄 ดึงข้อมูลจากฐานข้อมูล
           </button>
           <button type="button" class="btn btn-print" onclick="syncAllPrintValues(); window.print();" title="พิมพ์เอกสารราชการลงกระดาษ A4">
@@ -757,18 +757,12 @@
         <div class="records-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.75rem;">
             <h2 style="font-size:1.55rem; color:var(--primary-darker); font-weight:800;">📋 ประวัติการนิเทศชั้นเรียน</h2>
-            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary" style="font-size:1.05rem;" onclick="loadHistoryFromDatabase(true)" title="ดึงข้อมูลประวัติล่าสุดจากฐานข้อมูล Google Sheets และฐานข้อมูลระบบ">
-                🔄 ดึงข้อมูลจากฐานข้อมูล
-              </button>
-              <button type="button" class="btn btn-secondary" style="font-size:1.05rem;" onclick="exportRecordsToCSV()" title="ดาวน์โหลดประวัติเป็นไฟล์ CSV">
-                📥 ดาวน์โหลด CSV
-              </button>
-            </div>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
-            <input type="text" id="history-search" class="form-control" placeholder="🔍 ค้นหาชื่อครู, ครั้งที่, วิชา, ระดับชั้น..." style="max-width: 320px;" oninput="renderHistoryTable()">
+            <select id="history-search" class="form-control" style="max-width: 360px;" onchange="renderHistoryTable()">
+              <option value="">🔍 แสดงรายการทั้งหมด</option>
+            </select>
             <span style="color: var(--slate-600); font-weight:700; font-size: 1.15rem;" id="history-total-label">แสดง 0 รายการ</span>
           </div>
 
