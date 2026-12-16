@@ -2672,23 +2672,26 @@ function renderHistoryTable(dataList) {
 
     const displayType = (item.type === 'แบบประเมินตนเอง นิเทศ' || item.formType === 'form2') ? 'นิเทศชั้นเรียน' : (item.type || 'แบบสังเกตชั้นเรียน');
     const roundLabel = item.roundName || item.roundShort || (`ครั้งที่ ${item.round || 1}`);
+    const fullTs = formatThaiTimestampDisplay(item.timestamp) || '';
+    const dateOnlyMatch = fullTs.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+    const dateOnlyDisplay = dateOnlyMatch ? dateOnlyMatch[1] : (fullTs || '-');
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td style="text-align:center; font-weight:700;">${idx + 1}</td>
-      <td><small style="color:var(--slate-500);">${formatThaiTimestampDisplay(item.timestamp) || '-'}</small></td>
+      <td style="color:#334155; font-weight:600;">${dateOnlyDisplay}</td>
       <td style="font-weight:700;">${item.teacherName}</td>
-      <td><strong>${roundLabel}</strong> <small style="color:var(--primary-dark); font-weight:600;">(${displayType})</small></td>
+      <td><strong>${roundLabel}</strong> <span style="color:var(--primary-dark); font-weight:600;">(${displayType})</span></td>
       <td style="text-align:center; font-weight:800; color:var(--primary-darker);">${item.scoreDisplay}</td>
-      <td style="text-align:center;"><span class="stat-badge-quality ${qualityBadgeClass}" style="font-size:0.85rem; padding:0.15rem 0.55rem;">${item.quality}</span></td>
+      <td style="text-align:center;"><span class="stat-badge-quality ${qualityBadgeClass}" style="font-size:0.9rem; padding:0.18rem 0.6rem;">${item.quality}</span></td>
       <td style="text-align:center; white-space:nowrap;">
-        <div style="display:inline-flex; gap:4px; align-items:center; justify-content:center;">
-          <button type="button" class="btn btn-warning btn-edit" style="padding:0.2rem 0.45rem; font-size:0.82rem;" onclick="editHistoryRecord('${item.id}')" title="แก้ไขข้อมูลการนิเทศนี้">
+        <div style="display:inline-flex; gap:3px; align-items:center; justify-content:center;">
+          <button type="button" class="btn btn-warning btn-edit" style="padding:0.14rem 0.36rem; font-size:0.75rem; min-height:26px;" onclick="editHistoryRecord('${item.id}')" title="แก้ไขข้อมูลการนิเทศนี้">
             ✏️ แก้ไข
           </button>
-          <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.45rem; font-size:0.82rem;" onclick="loadRecordToView('${item.id}')" title="ดูผลลัพธ์และพิมพ์">
+          <button type="button" class="btn btn-secondary" style="padding:0.14rem 0.36rem; font-size:0.75rem; min-height:26px;" onclick="loadRecordToView('${item.id}')" title="ดูผลลัพธ์และพิมพ์">
             👁️ ดูผลลัพธ์
           </button>
-          <button type="button" class="btn btn-outline-danger" style="padding:0.2rem 0.45rem; font-size:0.82rem;" onclick="deleteHistoryRecord('${item.id}')" title="ลบรายการนี้ออกจากฐานข้อมูล">
+          <button type="button" class="btn btn-outline-danger" style="padding:0.14rem 0.36rem; font-size:0.75rem; min-height:26px;" onclick="deleteHistoryRecord('${item.id}')" title="ลบรายการนี้ออกจากฐานข้อมูล">
             🗑️ ลบ
           </button>
         </div>
