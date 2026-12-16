@@ -1556,101 +1556,181 @@ select.form-control {
 }
 
 @media screen and (max-width: 768px) {
+  html,
   body {
-    font-size: 19px;
+    max-width: 100vw;
+    overflow-x: hidden;
+    font-size: 15px;
+  }
+
+  .app-layout-wrapper,
+  .right-content-area {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .right-content-area {
+    padding: 0.65rem 0.5rem 2rem;
   }
 
   .app-header {
-    padding: 0.75rem 1rem;
+    padding: 0.6rem 0.75rem;
   }
 
   .brand-text h1 {
-    font-size: 1.3rem;
+    font-size: 1.1rem;
   }
   .brand-text p {
-    font-size: 0.95rem;
+    font-size: 0.8rem;
   }
 
-  .paper-wrapper {
-    padding: 1.25rem 0.85rem;
+  .mobile-menu-toggle {
+    font-size: 0.9rem;
+    padding: 0.3rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  .paper-wrapper,
+  .records-card,
+  .directory-section-card {
+    padding: 0.85rem 0.65rem;
     border-radius: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .top-action-bar {
+    position: static;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    padding: 0.65rem;
+    margin-bottom: 0.75rem;
   }
 
   .action-bar-buttons {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.4rem;
+    width: 100%;
   }
 
-  .action-bar-buttons .btn-print,
+  .action-bar-buttons .btn {
+    width: 100%;
+    font-size: 0.9rem;
+    padding: 0.45rem 0.5rem;
+    justify-content: center;
+  }
+
   .action-bar-buttons .btn-success {
     grid-column: span 2;
   }
 
+  .info-grid,
+  .form-row,
+  .add-form-row,
+  .doc-meta-row {
+    grid-template-columns: 1fr !important;
+    flex-direction: column !important;
+    gap: 0.5rem !important;
+  }
+
+  .paper-wrapper input.form-control,
+  .paper-wrapper select.form-control,
+  .paper-wrapper textarea.form-control,
+  .records-card select.form-control,
+  .directory-section-card input.form-control,
+  .directory-section-card select.form-control {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+    font-size: 0.95rem;
+  }
+
   .score-dashboard {
-    padding: 1rem 1.15rem;
+    padding: 0.85rem;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.85rem;
+    gap: 0.65rem;
   }
 
   .score-stat-group {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
   .stat-item .stat-val {
-    font-size: 1.7rem;
+    font-size: 1.35rem;
   }
 
   .eval-table th,
   .eval-table td {
-    padding: 0.5rem 0.4rem;
+    padding: 0.35rem 0.25rem;
+    font-size: 0.88rem;
+  }
+
+  .eval-table .th-num {
+    width: 28px;
+    font-size: 0.88rem;
   }
 
   .eval-table tbody td:nth-child(2) {
-    font-size: 1.2rem;
+    font-size: 0.92rem;
+    line-height: 1.35;
+  }
+
+  .eval-table .th-score,
+  .eval-table td.score-cell {
+    width: 28px;
+    min-width: 26px;
+    max-width: 32px;
+    padding: 0.25rem 0.1rem !important;
+    font-size: 0.82rem;
   }
 
   .check-box-indicator {
-    width: 26px;
-    height: 26px;
-    font-size: 1.2rem;
+    width: 20px;
+    height: 20px;
+    font-size: 0.9rem;
+  }
+
+  #view-history .records-table th,
+  #view-history .records-table td {
+    padding: 0.4rem 0.3rem;
+    font-size: 0.8rem;
   }
 
   .signature-grid {
     grid-template-columns: 1fr;
-    gap: 1.5rem;
-    margin: 1.5rem 0 1rem;
+    gap: 1.25rem;
+    margin: 1.25rem 0 0.75rem;
   }
 
   .sig-line-row {
     flex-wrap: wrap;
     gap: 0.25rem;
-    font-size: 1.1rem;
+    font-size: 1rem;
   }
 
   .signature-target-slot {
-    min-width: 120px;
-    max-width: 180px;
+    min-width: 110px;
+    max-width: 170px;
     flex-shrink: 1;
   }
 
   .signature-display-img {
-    max-width: 160px;
-    max-height: 48px;
+    max-width: 150px;
+    max-height: 44px;
   }
 
   .sig-name-row input,
   .sig-pos-row input {
-    width: min(240px, calc(100vw - 5rem)) !important;
+    width: min(240px, calc(100vw - 4.5rem)) !important;
     max-width: 100%;
   }
 }

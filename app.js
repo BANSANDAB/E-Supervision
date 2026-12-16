@@ -501,8 +501,23 @@ let studentsData = [];
 const form1Scores = {};
 const form2Scores = {};
 
+/**
+ * แบ่งโหมดการแสดงผลระหว่างคอมพิวเตอร์ (is-desktop-view) และมือถือ (is-mobile-view)
+ */
+function updateDeviceModeClass() {
+  const isMobile = window.innerWidth <= 768;
+  document.body.classList.toggle('is-mobile-view', isMobile);
+  document.body.classList.toggle('is-desktop-view', !isMobile);
+}
+
 // Initialize Application
 document.addEventListener('DOMContentLoaded', () => {
+  updateDeviceModeClass();
+  window.addEventListener('resize', updateDeviceModeClass);
+  if (window.innerWidth <= 768) {
+    const sidebar = document.getElementById('left-sidebar');
+    if (sidebar) sidebar.classList.add('collapsed');
+  }
   // Set default dates
   const today = new Date().toISOString().split('T')[0];
   const f1Date = document.getElementById('f1-date');
@@ -645,9 +660,7 @@ function selectRoundAndForm(roundNum, formId) {
     targetView.classList.add('active');
   }
 
-  // แสดงปุ่มดึงข้อมูลจากฐานข้อมูลและบันทึกข้อมูลเมื่ออยู่ในหน้าแบบประเมิน
-  const btnSyncDb = document.getElementById('btn-sync-db');
-  if (btnSyncDb) btnSyncDb.style.display = '';
+  // แสดงปุ่มบันทึกข้อมูลเมื่ออยู่ในหน้าแบบประเมิน
   const btnSaveMain = document.getElementById('btn-save-main');
   if (btnSaveMain) btnSaveMain.style.display = '';
 
@@ -682,8 +695,12 @@ function selectRoundAndForm(roundNum, formId) {
   const formNameShort = currentForm === 'form1' ? 'แบบสังเกตชั้นเรียน' : 'นิเทศชั้นเรียน';
   showToast(`เลือก: ${cfg.fullName} > ${formNameShort}`, 'info');
 
-  // บนจอมือถือ เลื่อนสายตาไปยังเอกสาร
+  // บนจอมือถือ พับเมนูด้านข้างและเลื่อนสายตาไปยังเอกสาร
   if (window.innerWidth <= 768) {
+    const sidebar = document.getElementById('left-sidebar');
+    if (sidebar && document.activeElement && sidebar.contains(document.activeElement)) {
+      sidebar.classList.add('collapsed');
+    }
     const mainContent = document.querySelector('.right-content-area');
     if (mainContent) {
       window.scrollTo({ top: mainContent.offsetTop - 65, behavior: 'smooth' });
@@ -729,8 +746,6 @@ function switchForm(formId) {
     if (sideDir) sideDir.classList.remove('active');
     if (sideSettings) sideSettings.classList.remove('active');
 
-    const btnSyncDb = document.getElementById('btn-sync-db');
-    if (btnSyncDb) btnSyncDb.style.display = 'none';
     const btnSaveMain = document.getElementById('btn-save-main');
     if (btnSaveMain) btnSaveMain.style.display = 'none';
 
@@ -744,8 +759,6 @@ function switchForm(formId) {
     if (sideDir) sideDir.classList.add('active');
     if (sideSettings) sideSettings.classList.remove('active');
 
-    const btnSyncDb = document.getElementById('btn-sync-db');
-    if (btnSyncDb) btnSyncDb.style.display = '';
     const btnSaveMain = document.getElementById('btn-save-main');
     if (btnSaveMain) btnSaveMain.style.display = 'none';
 
